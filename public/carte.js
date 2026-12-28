@@ -22,6 +22,13 @@ function carte(el,o){let cx=X(o.lon),cy=Y(o.lat),z=o.z,f=0,pts=[],moi=null,raf=0
  return{points(L){mk.textContent='';pts=L.map(p=>{const e=document.createElement('button');e.className='pt '+p.c+(p.on?' on':'');e.dataset.p=p.k;e.setAttribute('aria-label',p.n);e.title=p.n;mk.append(e);return{...p,e}});if(moi)mk.append(moi.e);vite()},
   aller(a,l,zz){cy=Y(a);cx=X(l);if(zz)z=zz;borner();vite()},centre:()=>({lat:LA(cy),lon:cx*360-180}),moi(a,l){moi?.e.remove();const e=document.createElement('div');e.className='moi';mk.append(e);moi={e,x:X(l),y:Y(a)};vite()},
   fond(){f=1-f;at.innerHTML=FONDS[f].a;vite();return f}}}
-async function chercher(q){const r=await fetch('https://data.geopf.fr/geocodage/search?limit=1&index=poi,address&q='+encodeURIComponent(q),{signal:AbortSignal.timeout?.(12000)});if(!r.ok)throw 0;const x=(await r.json()).features?.[0];if(!x)return null;const p=x.properties||{},u=v=>Array.isArray(v)?v[0]:v;return{n:u(p.label)||[u(p.name)||u(p.toponym),u(p.city)].filter(Boolean).join(', ')||q,lat:x.geometry.coordinates[1],lon:x.geometry.coordinates[0]}}
+// Le service classe mal les noms composés : on garde les résultats qui contiennent vraiment les mots demandés.
+const mots=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(x=>x&&!/^(l|d|le|la|les|de|du|des|a|au|aux|et|en|sur)$/.test(x)),un=v=>Array.isArray(v)?v[0]:v;
+async function chercher(q){const M=mots(q);if(!M.length)return[];
+ const lire=async i=>{const r=await fetch(`https://data.geopf.fr/geocodage/search?limit=15&index=${i}&q=`+encodeURIComponent(q),{signal:AbortSignal.timeout?.(12000)});if(!r.ok)throw 0;return(await r.json()).features||[]};
+ const D=await Promise.allSettled([lire('poi'),lire('address')]);if(D.every(x=>x.status==='rejected'))throw 0;const vus=[];
+ return D.flatMap(x=>x.value||[]).map(x=>{const p=x.properties||{},nom=un(p.name)||un(p.toponym)||un(p.label)||q,ville=un(p.city)||'',c=[].concat(p.category||[]).join(' ')+' '+(p.type||''),N=mots(nom),W=[...N,...mots(ville)],ok=M.filter(m=>W.some(w=>w===m||m.length>3&&w.startsWith(m))).length/M.length;
+   return{n:[nom,ville!==nom&&ville].filter(Boolean).join(', '),lat:x.geometry.coordinates[1],lon:x.geometry.coordinates[0],ok,s:ok*3+M.filter(m=>N.includes(m)).length/Math.max(M.length,N.length)+(/commune|municipality/.test(c)?.6:0)+(/hydro|plan d'eau|lac|plage|cours d'eau/.test(c)?.5:0)+(p.score||0)*.3}})
+  .filter(x=>x.ok>=.5).sort((a,b)=>b.s-a.s).filter(x=>{if(vus.some(y=>Math.abs(y.lat-x.lat)+Math.abs(y.lon-x.lon)<.015&&(y.n===x.n||x.n.startsWith(y.n)||y.n.startsWith(x.n))))return false;vus.push(x);return true}).slice(0,5)}
 Object.assign(window.LT,{carte,chercher});
 })();

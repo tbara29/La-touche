@@ -16,6 +16,7 @@ Limites réglables dans `wrangler.jsonc` : `QUOTA_PERSONNE` (20 questions par jo
 
 ## Données
 
+- Météo de secours : MET Norway (CC BY 4.0), utilisée quand Open-Meteo refuse ou ne répond pas. Pas de rafales, environ 9 jours.
 - Météo, vagues et marées : Open-Meteo, gratuit pour un usage non commercial. Publicité, abonnement ou boutique demandent leur offre payante.
 - Les marées viennent d'un modèle : elles ne remplacent pas le Shom.
 - Tailles et quotas relevés le 26 décembre 2026 dans `public/index.html` : à revoir chaque année.
