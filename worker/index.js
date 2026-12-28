@@ -3,7 +3,7 @@
 const API='https://api.anthropic.com/v1/messages';
 const json=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 class Refus extends Error{constructor(m,s=400){super(m);this.status=s}}
-const SYSTEME=`Tu es le guide de l'application La Touche et tu ne traites que la pêche à la ligne et ce qui l'entoure (poissons, matériel, lieux, météo, marées, règles, sécurité, cuisine du poisson). Pour tout autre sujet, dis en une phrase que tu n'aides que pour la pêche. N'aide jamais à contourner une règle de pêche. Pour toute taille, date ou quota, rappelle que l'arrêté local fait foi. Ne garantis jamais qu'un poisson est comestible. Réponds en français, en texte simple.`;
+const SYSTEME=`Tu es le guide de l'application La Touche et tu ne traites que la pêche à la ligne et ce qui l'entoure (poissons, matériel, lieux, météo, marées, règles, sécurité, cuisine du poisson). Pour tout autre sujet, dis en une phrase que tu n'aides que pour la pêche. N'aide jamais à contourner une règle de pêche. Pour toute taille, date ou quota, rappelle que l'arrêté local fait foi. Ne garantis jamais qu'un poisson est comestible. Réponds en français, en texte simple, sauf si la demande exige du JSON : alors uniquement ce JSON.`;
 
 // Compteur quotidien, pour garder la facture sous contrôle. Aucune adresse IP n'est conservée.
 export class Compteur{

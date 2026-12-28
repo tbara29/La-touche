@@ -19,10 +19,13 @@ Limites réglables dans `wrangler.jsonc` : `QUOTA_PERSONNE` (20 questions par jo
 - Météo, vagues et marées : Open-Meteo, gratuit pour un usage non commercial. Publicité, abonnement ou boutique demandent leur offre payante.
 - Les marées viennent d'un modèle : elles ne remplacent pas le Shom.
 - Tailles et quotas relevés le 26 décembre 2026 dans `public/index.html` : à revoir chaque année.
+- Fonds de carte : OpenStreetMap et photos aériennes IGN. Recherche de lieux : Géoplateforme IGN.
+- L'indice de pêche est une estimation maison (saison, lumière, marée, vent, vagues, ciel) : voir `indice` dans `public/index.html`.
+- Le carnet et les coins ajoutés restent sur l'appareil. Rien n'est envoyé au serveur, sauf les photos que l'on demande d'analyser.
 - Visuels générés par IA.
 
 ## Fichiers
 
-- `public/index.html` : l'application. `public/web.js` : météo, marées, guide, installation. `public/sw.js` : hors connexion.
+- `public/index.html` : l'application. `public/web.js` : météo, marées, guide, installation. `public/carte.js` : carte. `public/sw.js` : hors connexion.
 - `worker/index.js` : serveur du guide et compteur quotidien.
 - `npm test` : vérifications du serveur.

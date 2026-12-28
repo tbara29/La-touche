@@ -29,7 +29,8 @@ function bulletin(p,date,fw,f,mer){const H=f.hourly,I=H.time.map((t,i)=>t.starts
  const non=orage||raf>=60||vag>=2.5,bof=danger.length||raf>=45||pl>=5;
  const resume=non?'Mieux vaut reporter.':bof?'Sortie possible, avec prudence.':'Bonnes conditions pour sortir.';
  const conseil=vent<10?'Peu de vent : l\'eau est calme et les poissons méfiants. Affine ton bas de ligne et reste discret.':vent<25?`Vent modéré ${de(di)} : le léger clapot met les poissons en confiance. Prospecte la rive vers laquelle il pousse.`:`Vent soutenu ${de(di)} : cherche un poste abrité, alourdis tes plombs et raccourcis tes lancers.`;
- const F=[['Air',`${n1(min(air))} à ${n1(max(air))} °C`],['Vent',`${n1(vent)} km/h`,`${de(di)}, rafales ${n1(raf)} km/h`],['Pluie',pl<.1?'Aucune':n1(pl,1)+' mm']];
+ const pr=col(H,'pressure_msl'),dp=pr.length>1?pr.at(-1)-pr[0]:0;
+ const F=[['Air',`${n1(min(air))} à ${n1(max(air))} °C`],['Vent',`${n1(vent)} km/h`,`${de(di)}, rafales ${n1(raf)} km/h`],['Pluie',pl<.1?'Aucune':n1(pl,1)+' mm']];if(pr.length)F.push(['Pression',n1(moy(pr))+' hPa',dp>3?'en hausse':dp<-3?'en baisse':'stable']);
  if(vag!==null)F.push(['Vagues',n1(vag,1)+' m','au plus fort']);if(eau!==null)F.push(['Eau',n1(eau)+' °C','en surface']);
  if(amp!==null&&amp<.5)F.push(['Marée','Très faible',`environ ${n1(amp*100)} cm`]);
  else if(amp!==null)for(const m of marees(M.time,M.sea_level_height_msl,date))F.push([m.pm?'Pleine mer':'Basse mer',`vers ${m.h} h ${String(m.m).padStart(2,'0')}`]);
@@ -37,16 +38,21 @@ function bulletin(p,date,fw,f,mer){const H=f.hourly,I=H.time.map((t,i)=>t.starts
  return`<h3 style="margin-top:20px">${resume}</h3>${danger.map(d=>`<p class="err" style="margin-top:8px">${d}</p>`).join('')}<dl class="facts">${F.map(x=>`<div><dt>${x[0]}</dt><dd>${x[1]}${x[2]?`<small>${x[2]}</small>`:''}</dd></div>`).join('')}</dl><p>${conseil}</p>
 <table class="lt"><thead><tr><th>Heure</th><th>Ciel</th><th>Air</th><th>Vent</th>${vag!==null?'<th>Vagues</th>':''}</tr></thead><tbody>${ls.map(i=>{const v=M?.wave_height?.[ix[H.time[i]]];return`<tr><td>${+H.time[i].slice(11,13)} h</td><td>${CIEL(H.weather_code[i])}</td><td>${n1(H.temperature_2m[i])} °C</td><td>${n1(H.wind_speed_10m[i])} km/h</td>${vag!==null?`<td>${v==null?'':n1(v,1)+' m'}</td>`:''}</tr>`}).join('')}</tbody></table>${amp>=.5?'<p class="s">Heures de marée estimées par un modèle, approximatives près des côtes. Pour ta sécurité, fie-toi au Shom.</p>':''}`}
 
-async function meteo(p,date,fw){const auj=jour(p.tz),k='lt-meteo';
+// Un seul relevé par coin pour 15 jours : il sert au bulletin et à l'indice de pêche.
+let enCours=null;
+async function donnees(p,fw){const k='lt-previ',cle=[p.n,p.lat,p.lon].join(),auj=jour(p.tz),g=lire(k,null),memo=g&&g.cle===cle?g:null;if(memo&&Date.now()-memo.t<18e5&&memo.j===auj)return memo;
+ if(enCours?.cle===cle)return enCours.p;
+ const q=`latitude=${p.lat}&longitude=${p.lon}&timezone=${encodeURIComponent(p.tz)}`,go=(async()=>{
+  try{const[f,mer]=await Promise.all([prendre(`https://api.open-meteo.com/v1/forecast?${q}&start_date=${auj}&end_date=${decale(auj,14)}&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl`),
+    fw?null:prendre(`https://marine-api.open-meteo.com/v1/marine?${q}&start_date=${decale(auj,-1)}&end_date=${decale(auj,7)}&hourly=wave_height,sea_surface_temperature,sea_level_height_msl`).catch(()=>null)]);
+   const w={cle,t:Date.now(),j:auj,f:{hourly:f.hourly},mer:mer&&{hourly:mer.hourly}};if(fw||mer)ecrire(k,w);return w}
+  catch(e){if(memo)return{...memo,vieux:1};throw e}finally{enCours=null}})();enCours={cle,p:go};return go}
+async function meteo(p,date,fw){const auj=jour(p.tz);
  if(date<auj)throw err('Cette date est passée : choisis aujourd\'hui ou un jour à venir.',1);
- if(date>jour(p.tz,14))throw err('Les prévisions s\'arrêtent à 14 jours. Reviens plus près de ta sortie.',1);
- const g=lire(k,null),memo=g&&g.n===p.n&&g.d===date;if(memo&&Date.now()-g.t<18e5)return g.h;
- const q=`latitude=${p.lat}&longitude=${p.lon}&timezone=${encodeURIComponent(p.tz)}`;
- try{const lim=jour(p.tz,7),[f,mer]=await Promise.all([prendre(`https://api.open-meteo.com/v1/forecast?${q}&start_date=${date}&end_date=${date}&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m`),
-   fw||date>lim?null:prendre(`https://marine-api.open-meteo.com/v1/marine?${q}&start_date=${decale(date,-1)}&end_date=${date<lim?decale(date,1):date}&hourly=wave_height,sea_surface_temperature,sea_level_height_msl`).catch(()=>null)]);
-  let h=bulletin(p,date,fw,f,mer);if(!fw&&!mer)h+=`<p class="s">${date>lim?'Vagues et marées sont annoncées 7 jours à l\'avance.':'Vagues et marées indisponibles pour le moment.'}</p>`;
-  if(fw||mer)ecrire(k,{n:p.n,d:date,t:Date.now(),h});return h}
- catch(e){if(memo)return`<p class="s" style="margin-top:12px">Sans réseau : prévisions relevées le ${new Date(g.t).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}.</p>`+g.h;throw e}}
+ if(date>decale(auj,14))throw err('Les prévisions s\'arrêtent à 14 jours. Reviens plus près de ta sortie.',1);
+ const w=await donnees(p,fw),loin=date>decale(auj,6),mer=loin?null:w.mer;let h=bulletin(p,date,fw,w.f,mer);
+ if(!fw&&!mer)h+=`<p class="s">${loin?'Vagues et marées sont annoncées 7 jours à l\'avance.':'Vagues et marées indisponibles pour le moment.'}</p>`;
+ return(w.vieux?`<p class="s" style="margin-top:12px">Sans réseau : prévisions relevées le ${new Date(w.t).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}.</p>`:'')+h}
 
 // Guide : passe par /api, la clé reste sur le serveur.
 const b64=b=>new Promise((ok,ko)=>{const r=new FileReader;r.onload=()=>ok(r.result.split(',')[1]);r.onerror=ko;r.readAsDataURL(b)});
@@ -70,7 +76,7 @@ function installer(bloc,txt,bouton){if(matchMedia('(display-mode: standalone)').
  const montrer=()=>{if(!invite)return;txt.textContent='Elle s\'ouvre comme une application et garde les fiches sans réseau.';bouton.hidden=bloc.hidden=false};
  addEventListener('lt-invite',montrer);montrer();bouton.onclick=async()=>{await invite.prompt();bloc.hidden=true};
  if(/iphone|ipad/i.test(navigator.userAgent)){txt.textContent='Sur iPhone : ouvre cette page dans Safari, touche Partager, puis « Sur l\'écran d\'accueil ».';bloc.hidden=false}}
-window.LT={meteo,installer,marees};
+window.LT={donnees,meteo,installer,marees};
 const st=document.createElement('style');st.textContent='.lt{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}.lt th,.lt td{text-align:left;padding:8px 6px 8px 0;border-bottom:1px solid var(--line)}.lt th{font-size:13px;color:var(--soft);font-weight:500}';document.head.append(st);
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 })();
