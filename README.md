@@ -23,6 +23,7 @@ Limites réglables dans `wrangler.jsonc` : `QUOTA_PERSONNE` (20 questions par jo
 - Les marées viennent d'un modèle : elles ne remplacent pas le Shom.
 - Tailles et quotas relevés le 26 décembre 2026 dans `public/index.html` : à revoir chaque année.
 - Fonds de carte : OpenStreetMap et photos aériennes IGN. Recherche de lieux : Géoplateforme IGN.
+- Tutos : liens vers des vidéos YouTube de créateurs indépendants, avec leur vignette. Les vidéos restent chez leurs auteurs.
 - L'indice de pêche est une estimation maison (saison, lumière, marée, vent, vagues, ciel) : voir `indice` dans `public/index.html`.
 - Le carnet et les coins ajoutés restent sur l'appareil. Rien n'est envoyé au serveur, sauf les photos que l'on demande d'analyser.
 - Visuels générés par IA.
