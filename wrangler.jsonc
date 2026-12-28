@@ -1,0 +1,16 @@
+{
+  "name": "la-touche",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-15",
+  "workers_dev": true,
+  "assets": {"directory": "./public", "binding": "ASSETS"},
+  "vars": {
+    "MODELE": "claude-sonnet-5-6",
+    // Questions au guide par personne et par jour, puis pour toute l'application.
+    "QUOTA_PERSONNE": "20",
+    "QUOTA_TOTAL": "100"
+  },
+  "durable_objects": {"bindings": [{"name": "COMPTEUR", "class_name": "Compteur"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Compteur"]}],
+  "observability": {"enabled": true}
+}
