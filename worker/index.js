@@ -8,7 +8,10 @@ const SYSTEME=`Tu es le guide de l'application La Touche et tu ne traites que la
 // Compteur quotidien, pour garder la facture sous contrôle. Aucune adresse IP n'est conservée.
 export class Compteur{
  constructor(state,env){this.s=state.storage;this.env=env}
- async fetch(req){const{action,qui}=await req.json(),jour=new Date().toISOString().slice(0,10);
+ async fetch(req){const{action,qui,cle,val}=await req.json(),jour=new Date().toISOString().slice(0,10);
+  // Fiches de magasins partagées 30 jours, dans une instance à part que le compteur ne vide pas.
+  if(action==='lire'){const f=await this.s.get('m:'+cle);return json({val:f&&Date.now()-f.t<2592e6?f.val:null})}
+  if(action==='garder'){await this.s.put('m:'+cle,{t:Date.now(),val});return json({ok:true})}
   if(await this.s.get('jour')!==jour){await this.s.deleteAll();await this.s.put('jour',jour)}
   const p='p:'+qui,[a,t]=[await this.s.get(p)||0,await this.s.get('total')||0];
   if(action==='rendre'){await this.s.put(p,Math.max(0,a-1));await this.s.put('total',Math.max(0,t-1));return json({ok:true})}
@@ -40,10 +43,21 @@ async function cameras(req,env,d){const lieu=typeof d.lieu==='string'?d.lieu.rep
  try{cams=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)).cams||[]}catch{throw new Refus('La recherche n\'a pas abouti. Réessaie.',502)}
  return json({cams:cams.filter(c=>/^https?:\/\//.test(c?.url||'')).slice(0,5).map(c=>({lieu:String(c.lieu||''),vue:String(c.vue||''),site:String(c.site||''),url:c.url}))})}
 
+const APPATS=['Vers de mer','Vers de terre','Asticots','Crabes et coquillages','Appâts congelés','Bouillettes et graines','Amorces','Leurres'],PECHES=['Leurres','Surfcasting','Bateau et gros','Carpe','Coup et feeder','Mouche','Silure'],SERVICES=['Carte de pêche','Réparation','Montage de lignes','Location'];
+async function magasin(req,env,d){const court=(x,n)=>typeof x==='string'?x.replace(/[\s"<>{}]+/g,' ').trim().slice(0,n):'',nom=court(d.nom,80),adresse=court(d.adresse,140);if(!nom||!adresse)throw new Refus('Magasin inconnu.');
+ const cle=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode((nom+'|'+adresse).toLowerCase())))].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join(''),reserve=o=>env.COMPTEUR.get(env.COMPTEUR.idFromName('magasins')).fetch('https://compteur/',{method:'POST',body:JSON.stringify({cle,...o})}).then(r=>r.json());
+ const deja=(await reserve({action:'lire'})).val;if(deja)return json(deja);
+ const r=await appeler(req,env,{max_tokens:2500,tools:outil(4),messages:[{role:'user',content:`Cherche en ligne ce que propose ce magasin de pêche français. Nom : "${nom}". Adresse : "${adresse}". Vérifie que les pages parlent bien de ce magasin à cette adresse ou dans cette commune, pas d'un homonyme. N'indique que ce qu'une page dit clairement : ne devine rien, ne déduis rien du type de magasin. Réponds uniquement en JSON : {"trouve":true,"resume":"une ou deux phrases en français","vifs":"oui, non ou inconnu","appats":[],"peches":[],"services":[],"horaires":"ou vide","tel":"ou vide","site":"url officielle ou vide","sources":["url des pages utilisées"]}. vifs vaut oui seulement si une page dit qu'il vend des vifs ou poissons vivants pour la pêche. appats, choisis dans : ${APPATS.join(', ')}. peches, choisies dans : ${PECHES.join(', ')}. services, choisis dans : ${SERVICES.join(', ')}. trouve vaut false si aucune page ne parle de ce magasin.`}]});
+ const B=(await r.json()).content||[],vues=new Set(B.filter(b=>b.type==='web_search_tool_result'&&Array.isArray(b.content)).flatMap(b=>b.content.map(x=>x.url))),t=B.filter(b=>b.type==='text').map(b=>b.text).join('');let j;
+ try{j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}catch{throw new Refus('La recherche n\'a pas abouti. Réessaie.',502)}
+ const dans=(x,L)=>(Array.isArray(x)?x:[]).filter(y=>L.includes(y)),url=u=>/^https?:\/\/[^\s"'<>]+$/.test(u||'')?u:'',sources=(Array.isArray(j.sources)?j.sources:[]).filter(u=>vues.has(u)&&url(u)).slice(0,4),ok=j.trouve===true&&sources.length>0;
+ const f=ok?{trouve:true,date:new Date().toISOString().slice(0,10),resume:court(j.resume,400),vifs:['oui','non'].includes(j.vifs)?j.vifs:'inconnu',appats:dans(j.appats,APPATS),peches:dans(j.peches,PECHES),services:dans(j.services,SERVICES),horaires:court(j.horaires,250),tel:/^[+\d][\d .()-]{8,20}$/.test(j.tel||'')?j.tel:'',site:url(j.site),sources}:{trouve:false,date:new Date().toISOString().slice(0,10)};
+ await reserve({action:'garder',val:f});return json(f)}
+
 export default{async fetch(req,env){const u=new URL(req.url);
  try{
   if(u.pathname==='/api/etat'&&req.method==='GET')return json({guide:!!env.ANTHROPIC_API_KEY});
-  const f={'/api/guide':guide,'/api/cameras':cameras}[u.pathname];
+  const f={'/api/guide':guide,'/api/cameras':cameras,'/api/magasin':magasin}[u.pathname];
   if(!f)return u.pathname.startsWith('/api/')?json({erreur:'Adresse inconnue.'},404):env.ASSETS.fetch(req);
   if(req.method!=='POST')return json({erreur:'Méthode refusée.'},405);
   if(req.headers.get('Origin')!==u.origin)return json({erreur:'Demande refusée.'},403);

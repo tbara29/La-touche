@@ -21,7 +21,7 @@ function carte(el,o){let cx=X(o.lon),cy=Y(o.lat),z=o.z,f=0,pts=[],moi=null,raf=0
  el.querySelector('#mP').onclick=()=>zoom(1);el.querySelector('#mMo').onclick=()=>zoom(-1);new ResizeObserver(vite).observe(el);
  return{points(L){mk.textContent='';pts=L.map(p=>{const e=document.createElement('button');e.className='pt '+p.c+(p.on?' on':'');e.dataset.p=p.k;e.setAttribute('aria-label',p.n);e.title=p.n;mk.append(e);return{...p,e}});if(moi)mk.append(moi.e);vite()},
   cadrer(L){const F=L.filter(p=>p.lat>41&&p.lat<52&&p.lon>-6&&p.lon<10),G=F.length?F:L,x=G.map(p=>X(p.lon)),y=G.map(p=>Y(p.lat)),a=Math.min(...x),b=Math.max(...x),c=Math.min(...y),d=Math.max(...y),w=el.clientWidth||360,h=el.clientHeight||360;cx=(a+b)/2;cy=(c+d)/2;z=Math.min(9,Math.log2(Math.min((w-150)/Math.max(b-a,1e-6),(h-90)/Math.max(d-c,1e-6))/T));cx+=38/(T*2**z);borner();vite()},
-  aller(a,l,zz){cy=Y(a);cx=X(l);if(zz)z=zz;borner();vite()},centre:()=>({lat:LA(cy),lon:cx*360-180}),moi(a,l){moi?.e.remove();const e=document.createElement('div');e.className='moi';mk.append(e);moi={e,x:X(l),y:Y(a)};vite()},
+  aller(a,l,zz){cy=Y(a);cx=X(l);if(zz)z=zz;borner();vite()},centre:()=>({lat:LA(cy),lon:cx*360-180,z}),moi(a,l){moi?.e.remove();const e=document.createElement('div');e.className='moi';mk.append(e);moi={e,x:X(l),y:Y(a)};vite()},
   fond(){f=1-f;at.innerHTML=FONDS[f].a;vite();return f}}}
 // Le service classe mal les noms composés : on garde les résultats qui contiennent vraiment les mots demandés.
 const mots=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(x=>x&&!/^(l|d|le|la|les|de|du|des|a|au|aux|et|en|sur)$/.test(x)),un=v=>Array.isArray(v)?v[0]:v;
@@ -31,5 +31,16 @@ async function chercher(q){const M=mots(q);if(!M.length)return[];
  return D.flatMap(x=>x.value||[]).map(x=>{const p=x.properties||{},nom=un(p.name)||un(p.toponym)||un(p.label)||q,ville=un(p.city)||'',c=[].concat(p.category||[]).join(' ')+' '+(p.type||''),N=mots(nom),W=[...N,...mots(ville)],ok=M.filter(m=>W.some(w=>w===m||m.length>3&&w.startsWith(m))).length/M.length;
    return{n:[nom,ville!==nom&&ville].filter(Boolean).join(', '),lat:x.geometry.coordinates[1],lon:x.geometry.coordinates[0],ok,s:ok*3+M.filter(m=>N.includes(m)).length/Math.max(M.length,N.length)+(/commune|municipality/.test(c)?.6:0)+(/hydro|plan d'eau|lac|plage|cours d'eau/.test(c)?.5:0)+(p.score||0)*.3}})
   .filter(x=>x.ok>=.5).sort((a,b)=>b.s-a.s).filter(x=>{if(vus.some(y=>Math.abs(y.lat-x.lat)+Math.abs(y.lon-x.lon)<.015&&(y.n===x.n||x.n.startsWith(y.n)||y.n.startsWith(x.n))))return false;vus.push(x);return true}).slice(0,5)}
-Object.assign(window.LT,{carte,chercher});
+// Magasins de pêche ouverts d'un département, d'après l'annuaire officiel des entreprises.
+const lireJ=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout?.(15000)});if(!r.ok)throw r.status;return r.json()},MOTM=/p[eê]che|fishing|app[aâ]t|carpe?\b|leurre/i;
+async function departement(lat,lon){const p=(await lireJ(`https://data.geopf.fr/geocodage/reverse?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&index=address&limit=1`)).features?.[0]?.properties;return p?{code:p.depcode||(/^9[78]/.test(p.citycode)?p.citycode.slice(0,3):String(p.citycode||'').slice(0,2)),nom:String(p.context||'').split(',')[1]?.trim()||''}:null}
+const beau=t=>t.toLowerCase().replace(/\bpeche/g,'pêche').replace(/\bappats?\b/g,m=>m.replace('a','a').replace('pat','pât')).replace(/(^|[\s'’(-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()).replace(/ (De|Du|Des|La|Le|Les|Et|À|En|Au|Aux) /g,m=>m.toLowerCase());
+async function magasins(dep){const B='https://recherche-entreprises.api.gouv.fr/search?minimal=true&include=siege,matching_etablissements&per_page=25&etat_administratif=A&limite_matching_etablissements=20&departement='+dep,page=async(q,n,f)=>lireJ(`${B}&q=${q}&page=${n}${f}`);
+ const tout=async f=>{const R=[];for(const q of['peche','fishing','appats']){const a=await page(q,1,f);R.push(...a.results||[]);for(let n=2;n<=Math.min(3,a.total_pages||1);n++)R.push(...(await page(q,n,f)).results||[])}return R};
+ let R=[];try{R=await tout('&activite_principale=47.64Z')}catch(e){if(e===429)throw e}if(!R.length)R=await tout('');
+ const L=[];for(const c of R){if(c.statut_diffusion==='P')continue;for(const e of[...(c.matching_etablissements||[]),c.siege].filter(Boolean)){if(e.etat_administratif!=='A'||!e.latitude||e.statut_diffusion_etablissement==='P'||!(e.activite_principale==='47.64Z'||e.activite_principale_naf25==='47.63Y'||e.activite_principale==='47.63Y')||!String(e.code_postal||e.commune).startsWith(dep==='2A'||dep==='2B'?'20':dep))continue;
+   const en=e.liste_enseignes?.[0]||e.nom_commercial;if(!en&&(c.nature_juridique==='1000'||c.nombre_etablissements_ouverts>5))continue;const n=en||c.nom_raison_sociale||c.nom_complet;if(!MOTM.test(n+' '+(c.nom_raison_sociale||'')))continue;
+   const m={id:e.siret,n:beau(n),a:beau(e.adresse||''),lat:+e.latitude,lon:+e.longitude},x=L.findIndex(y=>y.id===m.id||Math.abs(y.lat-m.lat)+Math.abs(y.lon-m.lon)<.002);if(x<0)L.push(m)}}
+ return L}
+Object.assign(window.LT,{carte,chercher,departement,magasins});
 })();

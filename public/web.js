@@ -76,7 +76,7 @@ async function guide(messages,o={}){const r=await poster('/api/guide',{messages,
    if(d?.type==='citations_delta'&&d.citation?.url)S.set(d.citation.url,{url:d.citation.url,title:d.citation.title})}}
  if(!text.trim())throw err('Le guide n\'a pas pu répondre à cette question.');if(!fini)text+='\n\n(Réponse coupée : relance la question.)';
  return{text:text.trim(),sources:[...S.values()]}}
-const sample=Object.assign(guide,{limits:async()=>({webSearch:true,images:true}),cameras:async q=>(await poster('/api/cameras',{lieu:q})).json()});
+const sample=Object.assign(guide,{limits:async()=>({webSearch:true,images:true}),cameras:async q=>(await poster('/api/cameras',{lieu:q})).json(),magasin:async m=>(await poster('/api/magasin',m)).json()});
 const etat=fetch('/api/etat').then(r=>r.json()).catch(()=>({}));
 window.claude={use:async()=>(await etat).guide?sample:null};
 

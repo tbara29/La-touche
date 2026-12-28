@@ -1,5 +1,5 @@
 // Hors connexion : la page et les images déjà vues restent disponibles au bord de l'eau.
-const C='la-touche-6',BASE=['/','/web.js','/carte.js','/manifest.webmanifest','/icones/brochet-192.png'];
+const C='la-touche-7',BASE=['/','/web.js','/carte.js','/manifest.webmanifest','/icones/brochet-192.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(BASE)))});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k!==C)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url),ici=u.origin===location.origin;

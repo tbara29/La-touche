@@ -16,6 +16,7 @@ Limites réglables dans `wrangler.jsonc` : `QUOTA_PERSONNE` (20 questions par jo
 
 ## Données
 
+- Magasins de pêche : annuaire officiel des entreprises (recherche-entreprises.api.gouv.fr), lu depuis le navigateur. Ce qu'ils proposent : recherche en ligne du guide, gardée 30 jours pour tous.
 - Météo de secours : MET Norway (CC BY 4.0), utilisée quand Open-Meteo refuse ou ne répond pas. Pas de rafales, environ 9 jours.
 - Météo, vagues et marées : Open-Meteo, gratuit pour un usage non commercial. Publicité, abonnement ou boutique demandent leur offre payante.
 - Les marées viennent d'un modèle : elles ne remplacent pas le Shom.
