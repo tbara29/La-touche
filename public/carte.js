@@ -20,6 +20,7 @@ function carte(el,o){let cx=X(o.lon),cy=Y(o.lat),z=o.z,f=0,pts=[],moi=null,raf=0
  mk.addEventListener('click',e=>{const b=e.target.closest('.pt');if(b&&bouge<=6)o.choix(b.dataset.p)});
  el.querySelector('#mP').onclick=()=>zoom(1);el.querySelector('#mMo').onclick=()=>zoom(-1);new ResizeObserver(vite).observe(el);
  return{points(L){mk.textContent='';pts=L.map(p=>{const e=document.createElement('button');e.className='pt '+p.c+(p.on?' on':'');e.dataset.p=p.k;e.setAttribute('aria-label',p.n);e.title=p.n;mk.append(e);return{...p,e}});if(moi)mk.append(moi.e);vite()},
+  cadrer(L){const F=L.filter(p=>p.lat>41&&p.lat<52&&p.lon>-6&&p.lon<10),G=F.length?F:L,x=G.map(p=>X(p.lon)),y=G.map(p=>Y(p.lat)),a=Math.min(...x),b=Math.max(...x),c=Math.min(...y),d=Math.max(...y),w=el.clientWidth||360,h=el.clientHeight||360;cx=(a+b)/2;cy=(c+d)/2;z=Math.min(9,Math.log2(Math.min((w-150)/Math.max(b-a,1e-6),(h-90)/Math.max(d-c,1e-6))/T));cx+=38/(T*2**z);borner();vite()},
   aller(a,l,zz){cy=Y(a);cx=X(l);if(zz)z=zz;borner();vite()},centre:()=>({lat:LA(cy),lon:cx*360-180}),moi(a,l){moi?.e.remove();const e=document.createElement('div');e.className='moi';mk.append(e);moi={e,x:X(l),y:Y(a)};vite()},
   fond(){f=1-f;at.innerHTML=FONDS[f].a;vite();return f}}}
 // Le service classe mal les noms composés : on garde les résultats qui contiennent vraiment les mots demandés.
