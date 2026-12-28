@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import w,{Compteur} from '../worker/index.js';
 const O='https://la-touche.test';
-function env(plus={}){const m=new Map,s={get:async k=>m.get(k),put:async(k,v)=>void m.set(k,v),deleteAll:async()=>m.clear()};const e={ANTHROPIC_API_KEY:'cle-de-test',MODELE:'modele',QUOTA_PERSONNE:'2',QUOTA_TOTAL:'3',ASSETS:{fetch:async()=>new Response('page')},...plus};const c=new Compteur({storage:s},e);e.COMPTEUR={idFromName:n=>n,get:()=>({fetch:(u,i)=>c.fetch(new Request(u,i))})};e.m=m;return e}
+function env(plus={}){const m=new Map,s={get:async k=>m.get(k),put:async(k,v)=>void m.set(k,v),deleteAll:async()=>m.clear(),list:async({prefix})=>new Map([...m].filter(x=>x[0].startsWith(prefix)))};const e={ANTHROPIC_API_KEY:'cle-de-test',MODELE:'modele',QUOTA_PERSONNE:'2',QUOTA_TOTAL:'3',ASSETS:{fetch:async()=>new Response('page')},...plus};const c=new Compteur({storage:s},e);e.COMPTEUR={idFromName:n=>n,get:()=>({fetch:(u,i)=>c.fetch(new Request(u,i))})};e.m=m;return e}
 const post=(p,b,ip='1.1.1.1',h={})=>new Request(O+p,{method:'POST',headers:{Origin:O,'CF-Connecting-IP':ip,...h},body:JSON.stringify(b)});
 const Q={messages:[{role:'user',content:'Quel leurre ?'}]};
 const amont=(f)=>{globalThis.fetch=f};
@@ -17,3 +17,10 @@ test('magasin : fiche nettoyée, sources vérifiées, gardée pour les suivants'
 
 test('la page et ses scripts se lisent sans faute',async()=>{const fs=await import('node:fs'),vm=await import('node:vm'),P=new URL('../public/',import.meta.url),t=n=>fs.readFileSync(new URL(n,P),'utf8');
  for(const n of['web.js','carte.js','sw.js'])new vm.Script(t(n),{filename:n});const p=[...t('index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)];assert.ok(p.length);for(const m of p)new vm.Script(m[1],{filename:'index.html'})});
+
+test('avis : un par jour et par personne, vérifiés, anonymes',async()=>{const e=env(),n=(b,ip)=>w.fetch(post('/api/avis',b,ip),e),C='Lac du Salagou';
+ assert.equal((await n({coin:C,note:2,espece:'brochet'},'1.1.1.1')).status,200);await n({coin:C,note:0},'1.1.1.1');const r=await(await n({coin:C,note:2,espece:'perche'},'2.2.2.2')).json();
+ assert.deepEqual(r.coins[C].map(x=>[x.n,x.e]),[[0,undefined],[2,'perche']]);assert.ok(!JSON.stringify(r).includes('"q"'));
+ for(const b of[{coin:'Mon coin secret',note:2},{coin:C,note:5},{coin:C,note:1,espece:'dragon'}])assert.equal((await n(b,'3.3.3.3')).status,400);
+ assert.deepEqual(await(await w.fetch(new Request(O+'/api/avis'),e)).json(),r);
+ const {COINS}=await import('../worker/coins.js');let d;for(const c of COINS.slice(0,11))d=await n({coin:c,note:1},'4.4.4.4');assert.equal(d.status,429)});

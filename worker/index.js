@@ -1,5 +1,6 @@
 // Serveur de La Touche. Les pages sont servies par Cloudflare ; ce fichier ne gère que /api.
 // Le guide reste éteint tant que le secret ANTHROPIC_API_KEY n'est pas posé sur le Worker.
+import {COINS,ESPECES} from './coins.js';
 const API='https://api.anthropic.com/v1/messages';
 const json=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 class Refus extends Error{constructor(m,s=400){super(m);this.status=s}}
@@ -8,10 +9,15 @@ const SYSTEME=`Tu es le guide de l'application La Touche et tu ne traites que la
 // Compteur quotidien, pour garder la facture sous contrôle. Aucune adresse IP n'est conservée.
 export class Compteur{
  constructor(state,env){this.s=state.storage;this.env=env}
- async fetch(req){const{action,qui,cle,val}=await req.json(),jour=new Date().toISOString().slice(0,10);
+ async fetch(req){const{action,qui,cle,val,avis}=await req.json(),jour=new Date().toISOString().slice(0,10);
   // Fiches de magasins partagées 30 jours, dans une instance à part que le compteur ne vide pas.
   if(action==='lire'){const f=await this.s.get('m:'+cle);return json({val:f&&Date.now()-f.t<2592e6?f.val:null})}
   if(action==='garder'){await this.s.put('m:'+cle,{t:Date.now(),val});return json({ok:true})}
+  // Avis des pêcheurs : instance à part, un avis par coin, par personne et par jour, effacé après 14 jours.
+  if(action==='avis'){const o={};for(const[k,L]of await this.s.list({prefix:'a:'})){const r=L.filter(x=>Date.now()-x.t<12096e5).map(({t,n,e})=>({t,n,e}));if(r.length)o[k.slice(2)]=r}return json({coins:o})}
+  if(action==='noter'){let v=await this.s.get('votes');if(v?.jour!==jour)v={jour,p:{},total:0};const deja=(v.p[qui]||[]).includes(cle);if(!deja&&((v.p[qui]||[]).length>=10||v.total>=2000))return json({ok:false});
+   if(!deja){(v.p[qui]||=[]).push(cle);v.total++;await this.s.put('votes',v)}
+   const L=(await this.s.get('a:'+cle)||[]).filter(x=>Date.now()-x.t<12096e5&&x.q!==qui);L.push({t:Math.floor(Date.now()/9e5)*9e5,...avis,q:qui});await this.s.put('a:'+cle,L.slice(-40));return json({ok:true})}
   if(await this.s.get('jour')!==jour){await this.s.deleteAll();await this.s.put('jour',jour)}
   const p='p:'+qui,[a,t]=[await this.s.get(p)||0,await this.s.get('total')||0];
   if(action==='rendre'){await this.s.put(p,Math.max(0,a-1));await this.s.put('total',Math.max(0,t-1));return json({ok:true})}
@@ -54,10 +60,15 @@ async function magasin(req,env,d){const court=(x,n)=>typeof x==='string'?x.repla
  const f=ok?{trouve:true,date:new Date().toISOString().slice(0,10),resume:court(j.resume,400),vifs:['oui','non'].includes(j.vifs)?j.vifs:'inconnu',appats:dans(j.appats,APPATS),peches:dans(j.peches,PECHES),services:dans(j.services,SERVICES),horaires:court(j.horaires,250),tel:/^[+\d][\d .()-]{8,20}$/.test(j.tel||'')?j.tel:'',site:url(j.site),sources}:{trouve:false,date:new Date().toISOString().slice(0,10)};
  await reserve({action:'garder',val:f});return json(f)}
 
+const carnetAvis=(env,o)=>env.COMPTEUR.get(env.COMPTEUR.idFromName('avis')).fetch('https://compteur/',{method:'POST',body:JSON.stringify(o)}).then(r=>r.json());
+async function noter(req,env,d){if(!COINS.includes(d.coin)||![0,1,2].includes(d.note)||d.espece&&!ESPECES.includes(d.espece))throw new Refus('Avis incorrect.');
+ const r=await carnetAvis(env,{action:'noter',qui:await empreinte(req),cle:d.coin,avis:{n:d.note,...(d.espece&&d.note?{e:d.espece}:{})}});if(!r.ok)throw new Refus('Tu as déjà noté 10 coins aujourd\'hui. Reviens demain.',429);return json(await carnetAvis(env,{action:'avis'}))}
+
 export default{async fetch(req,env){const u=new URL(req.url);
  try{
   if(u.pathname==='/api/etat'&&req.method==='GET')return json({guide:!!env.ANTHROPIC_API_KEY});
-  const f={'/api/guide':guide,'/api/cameras':cameras,'/api/magasin':magasin}[u.pathname];
+  if(u.pathname==='/api/avis'&&req.method==='GET')return json(await carnetAvis(env,{action:'avis'}));
+  const f={'/api/avis':noter,'/api/guide':guide,'/api/cameras':cameras,'/api/magasin':magasin}[u.pathname];
   if(!f)return u.pathname.startsWith('/api/')?json({erreur:'Adresse inconnue.'},404):env.ASSETS.fetch(req);
   if(req.method!=='POST')return json({erreur:'Méthode refusée.'},405);
   if(req.headers.get('Origin')!==u.origin)return json({erreur:'Demande refusée.'},403);

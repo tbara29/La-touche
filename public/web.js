@@ -85,7 +85,8 @@ function installer(bloc,txt,bouton){if(matchMedia('(display-mode: standalone)').
  const montrer=()=>{if(!invite)return;txt.textContent='Elle s\'ouvre comme une application et garde les fiches sans réseau.';bouton.hidden=bloc.hidden=false};
  addEventListener('lt-invite',montrer);montrer();bouton.onclick=async()=>{await invite.prompt();bloc.hidden=true};
  if(/iphone|ipad/i.test(navigator.userAgent)){txt.textContent='Sur iPhone : ouvre cette page dans Safari, touche Partager, puis « Sur l\'écran d\'accueil ».';bloc.hidden=false}}
-window.LT={donnees,meteo,installer,marees};
+const avis=async d=>d?(await poster('/api/avis',d)).json():(await fetch('/api/avis',{signal:AbortSignal.timeout?.(10000)})).json();
+window.LT={donnees,meteo,installer,marees,avis};
 const st=document.createElement('style');st.textContent='.lt{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}.lt th,.lt td{text-align:left;padding:8px 6px 8px 0;border-bottom:1px solid var(--line)}.lt th{font-size:13px;color:var(--soft);font-weight:500}';document.head.append(st);
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 })();
