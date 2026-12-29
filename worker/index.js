@@ -1,9 +1,10 @@
 // Serveur de La Touche. Les pages sont servies par Cloudflare ; ce fichier ne gère que /api.
 // Le guide reste éteint tant que le secret ANTHROPIC_API_KEY n'est pas posé sur le Worker.
 import {COINS,ESPECES} from './coins.js';
+import {Club,Refus,club,photoClub} from './club.js';
+export {Club};
 const API='https://api.anthropic.com/v1/messages';
 const json=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-class Refus extends Error{constructor(m,s=400){super(m);this.status=s}}
 const SYSTEME=`Tu es le guide de l'application La Touche et tu ne traites que la pêche à la ligne et ce qui l'entoure (poissons, matériel, lieux, météo, marées, règles, sécurité, cuisine du poisson). Pour tout autre sujet, dis en une phrase que tu n'aides que pour la pêche. N'aide jamais à contourner une règle de pêche. Pour toute taille, date ou quota, rappelle que l'arrêté local fait foi. Ne garantis jamais qu'un poisson est comestible. Réponds en français, en texte simple, sauf si la demande exige du JSON : alors uniquement ce JSON.`;
 
 // Compteur quotidien, pour garder la facture sous contrôle. Aucune adresse IP n'est conservée.
@@ -64,11 +65,14 @@ const carnetAvis=(env,o)=>env.COMPTEUR.get(env.COMPTEUR.idFromName('avis')).fetc
 async function noter(req,env,d){if(!COINS.includes(d.coin)||![0,1,2].includes(d.note)||d.espece&&!ESPECES.includes(d.espece))throw new Refus('Avis incorrect.');
  const r=await carnetAvis(env,{action:'noter',qui:await empreinte(req),cle:d.coin,avis:{n:d.note,...(d.espece&&d.note?{e:d.espece}:{})}});if(!r.ok)throw new Refus('Tu as déjà noté 10 coins aujourd\'hui. Reviens demain.',429);return json(await carnetAvis(env,{action:'avis'}))}
 
+const leClub=async(req,env,d)=>json(await club(req,env,d,await empreinte(req)));
+
 export default{async fetch(req,env){const u=new URL(req.url);
  try{
   if(u.pathname==='/api/etat'&&req.method==='GET')return json({guide:!!env.ANTHROPIC_API_KEY});
   if(u.pathname==='/api/avis'&&req.method==='GET')return json(await carnetAvis(env,{action:'avis'}));
-  const f={'/api/avis':noter,'/api/guide':guide,'/api/cameras':cameras,'/api/magasin':magasin}[u.pathname];
+  const ph=req.method==='GET'&&u.pathname.match(/^\/api\/club\/photo\/(\d{1,12})$/);if(ph)return await photoClub(env,ph[1]);
+  const f={'/api/club':leClub,'/api/avis':noter,'/api/guide':guide,'/api/cameras':cameras,'/api/magasin':magasin}[u.pathname];
   if(!f)return u.pathname.startsWith('/api/')?json({erreur:'Adresse inconnue.'},404):env.ASSETS.fetch(req);
   if(req.method!=='POST')return json({erreur:'Méthode refusée.'},405);
   if(req.headers.get('Origin')!==u.origin)return json({erreur:'Demande refusée.'},403);

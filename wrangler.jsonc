@@ -8,9 +8,12 @@
     "MODELE": "claude-sonnet-5-6",
     // Questions au guide par personne et par jour, puis pour toute l'application.
     "QUOTA_PERSONNE": "20",
-    "QUOTA_TOTAL": "100"
+    "QUOTA_TOTAL": "100",
+    // Le Club : modèle qui trie les publications, et nombre de tris par jour.
+    "MODELE_TRI": "claude-haiku-5-5",
+    "QUOTA_CLUB": "300"
   },
-  "durable_objects": {"bindings": [{"name": "COMPTEUR", "class_name": "Compteur"}]},
-  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Compteur"]}],
+  "durable_objects": {"bindings": [{"name": "COMPTEUR", "class_name": "Compteur"}, {"name": "CLUB", "class_name": "Club"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Compteur"]}, {"tag": "v2", "new_sqlite_classes": ["Club"]}],
   "observability": {"enabled": true}
 }
