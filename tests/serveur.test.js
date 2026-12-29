@@ -27,3 +27,6 @@ test('avis : un par jour et par personne, vérifiés, anonymes',async()=>{const 
 
 test('chaque nom de la page est unique',async()=>{const fs=await import('node:fs'),h=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8').replace(/<script[\s\S]*?<\/script>/g,''),v=new Set,d=[];
  for(const m of h.matchAll(/\sid="([\w-]+)"/g))v.has(m[1])?d.push(m[1]):v.add(m[1]);assert.deepEqual(d,[])});
+
+test('aucune fonction de la page n\'en remplace une autre',async()=>{const fs=await import('node:fs'),h=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),v=new Set,d=[];
+ for(const s of h.matchAll(/<script>([\s\S]*?)<\/script>/g))for(const m of s[1].matchAll(/(?:^|[\n;}])\s*(?:async )?function (\w+)\(/g))v.has(m[1])?d.push(m[1]):v.add(m[1]);assert.deepEqual(d,[])});
