@@ -24,3 +24,6 @@ test('avis : un par jour et par personne, vérifiés, anonymes',async()=>{const 
  for(const b of[{coin:'Mon coin secret',note:2},{coin:C,note:5},{coin:C,note:1,espece:'dragon'}])assert.equal((await n(b,'3.3.3.3')).status,400);
  assert.deepEqual(await(await w.fetch(new Request(O+'/api/avis'),e)).json(),r);
  const {COINS}=await import('../worker/coins.js');let d;for(const c of COINS.slice(0,11))d=await n({coin:c,note:1},'4.4.4.4');assert.equal(d.status,429)});
+
+test('chaque nom de la page est unique',async()=>{const fs=await import('node:fs'),h=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8').replace(/<script[\s\S]*?<\/script>/g,''),v=new Set,d=[];
+ for(const m of h.matchAll(/\sid="([\w-]+)"/g))v.has(m[1])?d.push(m[1]):v.add(m[1]);assert.deepEqual(d,[])});
